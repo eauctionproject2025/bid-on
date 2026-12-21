@@ -20,6 +20,43 @@ export function createApp() {
   const app = express();
   const corsOrigins = getCorsOrigins();
 
+  app.disable("x-powered-by");
+  // Behind Render's proxy in production: req.ip (rate-limit key) must come
+  // from X-Forwarded-For, otherwise every user shares one bucket.
+  if (process.env.NODE_ENV === "production") {
+    app.set("trust proxy", 1);
+  }
+
+  // Basic security headers (no extra dependency). CSP is scoped to the
+  // API root page only, so Swagger UI at /api/docs keeps working.
+  app.use((req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    res.setHeader("X-DNS-Prefetch-Control", "off");
+    res.setHeader("X-Permitted-Cross-Domain-Policies", "none");
+    res.setHeader(
+      "Permissions-Policy",
+      "camera=(), microphone=(), geolocation=()"
+    );
+    if (
+      process.env.NODE_ENV === "production" &&
+      (req.secure || req.headers["x-forwarded-proto"] === "https")
+    ) {
+      res.setHeader(
+        "Strict-Transport-Security",
+        "max-age=15552000; includeSubDomains"
+      );
+    }
+    if (req.path === "/") {
+      res.setHeader(
+        "Content-Security-Policy",
+        "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+      );
+    }
+    next();
+  });
+
   app.post(
     "/api/payments/webhook",
     express.raw({ type: "application/json" }),
@@ -96,14 +133,40 @@ export function createApp() {
         const data = await fetch('/api/auctions').then(r => r.json());
         const list = data.auctions || [];
         if (!list.length) { box.textContent = 'No live auctions yet.'; return; }
-        box.innerHTML = list.map(a => {
+        // Build nodes with textContent only: auction titles, category and
+        // seller names are user-controlled and must never reach innerHTML.
+        box.textContent = '';
+        list.forEach((a, i) => {
+          if (i > 0) {
+            const hr = document.createElement('hr');
+            hr.style.cssText = 'border:0;border-top:1px solid #243147;margin:12px 0';
+            box.appendChild(hr);
+          }
+          const lot = document.createElement('div');
+          lot.className = 'lot';
           const img = (a.images && a.images[0]) || '';
+          if (img && (/^https?:\/\//i.test(img) || img.startsWith('/'))) {
+            const el = document.createElement('img');
+            el.src = img;
+            el.alt = '';
+            lot.appendChild(el);
+          }
+          const body = document.createElement('div');
+          const title = document.createElement('strong');
+          title.textContent = a.title || '';
+          const meta = document.createElement('div');
+          meta.className = 'muted';
+          meta.textContent = ((a.category && a.category.name) || '') + ' \u00B7 ' + ((a.seller && a.seller.name) || '');
+          const price = document.createElement('div');
+          price.className = 'price';
           const bid = (Number(a.currentBid) > 0 ? Number(a.currentBid) : Number(a.startPrice || 0)).toLocaleString();
-          return '<div class="lot">' +
-            (img ? '<img src="'+img+'" alt="" />' : '') +
-            '<div><strong>'+a.title+'</strong><div class="muted">'+(a.category?.name||'')+' · '+(a.seller?.name||'')+'</div>' +
-            '<div class="price">BDT '+bid+'</div></div></div>';
-        }).join('<hr style="border:0;border-top:1px solid #243147;margin:12px 0" />');
+          price.textContent = 'BDT ' + bid;
+          body.appendChild(title);
+          body.appendChild(meta);
+          body.appendChild(price);
+          lot.appendChild(body);
+          box.appendChild(lot);
+        });
       } catch (e) {
         status.textContent = 'ERROR';
         box.textContent = String(e);

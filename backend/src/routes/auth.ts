@@ -8,11 +8,22 @@ import { authCookieOptions, requireAuth, signToken } from "../lib/auth";
 import { asyncHandler } from "../lib/asyncHandler";
 import { resetOtpEmailHtml, sendEmail, verifyEmailHtml } from "../lib/email";
 import { getFrontendOrigin } from "../lib/corsOrigins";
+import { rateLimit } from "../lib/rateLimit";
 
 const router = Router();
 
+const loginLimiter = rateLimit({ name: "auth-login", windowMs: 15 * 60_000, max: 30 });
+const registerLimiter = rateLimit({ name: "auth-register", windowMs: 15 * 60_000, max: 10 });
+const resendLimiter = rateLimit({ name: "auth-resend", windowMs: 15 * 60_000, max: 5 });
+const forgotLimiter = rateLimit({ name: "auth-forgot", windowMs: 15 * 60_000, max: 5 });
+const resetLimiter = rateLimit({ name: "auth-reset", windowMs: 15 * 60_000, max: 10 });
+
+function isProduction() {
+  return process.env.NODE_ENV === "production";
+}
+
 function generateOtp() {
-  return String(Math.floor(100000 + Math.random() * 900000));
+  return String(crypto.randomInt(100000, 1000000));
 }
 
 function generateVerifyToken() {
@@ -40,6 +51,7 @@ const registerSchema = z.object({
 
 router.post(
   "/register",
+  registerLimiter,
   asyncHandler(async (req, res) => {
     const data = registerSchema.parse(req.body);
     const existing = await prisma.user.findUnique({
@@ -69,15 +81,20 @@ router.post(
       verifyEmailHtml(verifyUrl)
     );
 
-    // Always return verifyUrl when mail was not delivered so registration is not blocked
-    // (common when RESEND/SMTP is unset or Resend rejects unverified recipients).
+    // Local/demo convenience only: when mail is not delivered outside
+    // production, surface the link so registration is not blocked.
+    // In production the verification link must only ever go by email —
+    // returning it would let anyone verify an address they do not own.
+    const exposeDevLink = !sent.delivered && !isProduction();
     res.status(201).json({
       message: sent.delivered
         ? "Registered. Check your email for a verification link."
-        : "Registered. Email could not be sent — use the verification link shown on the next screen.",
+        : exposeDevLink
+          ? "Registered. Email could not be sent — use the verification link shown on the next screen."
+          : "Registered, but the verification email could not be sent. Please try resending later or contact support.",
       email: user.email,
       emailDelivered: sent.delivered,
-      ...(!sent.delivered
+      ...(exposeDevLink
         ? {
             verifyUrl,
             ...(sent.previewUrl ? { emailPreviewUrl: sent.previewUrl } : {}),
@@ -130,6 +147,7 @@ router.post(
 
 router.post(
   "/resend-otp",
+  resendLimiter,
   asyncHandler(async (req, res) => {
     const email = z.string().email().parse(req.body.email);
     const user = await prisma.user.findUnique({
@@ -152,12 +170,16 @@ router.post(
       "Verify your Bid On account",
       verifyEmailHtml(verifyUrl)
     );
+    // See register: never return the verification link in production.
+    const exposeDevLink = !sent.delivered && !isProduction();
     res.json({
       message: sent.delivered
         ? "Verification email resent"
-        : "Email could not be sent — use the verification link below.",
+        : exposeDevLink
+          ? "Email could not be sent — use the verification link below."
+          : "Verification email could not be sent. Please try again later or contact support.",
       emailDelivered: sent.delivered,
-      ...(!sent.delivered
+      ...(exposeDevLink
         ? {
             verifyUrl,
             ...(sent.previewUrl ? { emailPreviewUrl: sent.previewUrl } : {}),
@@ -169,6 +191,7 @@ router.post(
 
 router.post(
   "/login",
+  loginLimiter,
   asyncHandler(async (req, res) => {
     const schema = z.object({
       email: z.string().email(),
@@ -219,6 +242,7 @@ const passwordRules = z
 
 router.post(
   "/forgot-password",
+  forgotLimiter,
   asyncHandler(async (req, res) => {
     const email = z.string().email().parse(req.body.email).toLowerCase();
     const user = await prisma.user.findUnique({ where: { email } });
@@ -240,8 +264,10 @@ router.post(
         resetOtpEmailHtml(otp)
       );
       emailDelivered = sent.delivered;
-      // Surface OTP when mail fails so password reset still works without SMTP/Resend.
-      if (!sent.delivered) {
+      // Local/demo convenience only. In production the OTP must only ever
+      // go by email — returning it would allow unauthenticated account
+      // takeover of any account whose email is known.
+      if (!sent.delivered && !isProduction()) {
         devOtp = otp;
       }
     }
@@ -251,7 +277,10 @@ router.post(
         ? "Email could not be sent — use the reset code shown on screen."
         : "If an account exists for that email, a reset code has been sent.",
       email,
-      ...(emailDelivered !== undefined ? { emailDelivered } : {}),
+      // Omit in production: its presence would reveal whether the account exists.
+      ...(emailDelivered !== undefined && !isProduction()
+        ? { emailDelivered }
+        : {}),
       ...(devOtp ? { devOtp } : {}),
     });
   })
@@ -259,6 +288,7 @@ router.post(
 
 router.post(
   "/reset-password",
+  resetLimiter,
   asyncHandler(async (req, res) => {
     const schema = z.object({
       email: z.string().email(),
