@@ -10,13 +10,23 @@ import { emitBidUpdate } from "../socket";
 import { createNotification } from "../services/notifications";
 import { minimumNextBid } from "../lib/bidding";
 import { assertReadyToTransact } from "../lib/compliance";
+import { rateLimit } from "../lib/rateLimit";
 
 const router = Router({ mergeParams: true });
+
+// Per-user (not per-IP) so shared NAT/classroom networks are not throttled.
+const bidLimiter = rateLimit({
+  name: "bid-place",
+  windowMs: 60_000,
+  max: 30,
+  keyGenerator: (req) => req.user?.id ?? req.ip ?? "unknown",
+});
 
 router.post(
   "/",
   requireAuth,
   requirePermission("bid:place"),
+  bidLimiter,
   asyncHandler(async (req, res) => {
     const amount = z.coerce.number().positive().parse(req.body.amount);
     const auctionId = param(req, "id") || param(req, "auctionId");
