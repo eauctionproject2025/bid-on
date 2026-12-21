@@ -10,6 +10,9 @@ Full-stack e-auction platform (**Next.js** + **Express** + **PostgreSQL**) with 
 | API | https://bid-on-api.onrender.com |
 | Health | https://bid-on-api.onrender.com/api/health |
 | API docs | https://bid-on-api.onrender.com/api/docs |
+| Database | Neon PostgreSQL 16 (Singapore, direct connection) |
+
+Current live hosting: **frontend + API on Render, database on Neon (Singapore)**. See [docs/DEPLOY.md](docs/DEPLOY.md).
 
 > Free Render instances sleep after ~15 minutes idle — the first request after wake can take up to a minute.
 
@@ -93,9 +96,11 @@ npm install --include=dev
 npm run dev                   # http://localhost:3000
 ```
 
-### Registration without email
+### Registration without email (local development only)
 
-If Resend/SMTP is not configured, registration still works: the UI shows an **Open verification link** button on `/auth/verify`. You do not need a real inbox for local demos.
+In **local development** (`NODE_ENV` not `production`), if Resend/SMTP is not configured the API returns a verification link and the UI shows an **Open verification link** button on `/auth/verify`, so no real inbox is needed for local demos.
+
+In **production** the verification link / password-reset OTP is **never** returned in the API response (account-takeover protection). Production registration and password reset therefore require working email delivery (Resend or SMTP) configured in the API environment.
 
 ### Diagrams (thesis pack)
 
@@ -117,9 +122,11 @@ Full map: [`docs/diagrams/README.md`](docs/diagrams/README.md). Thesis DOCX: [`d
 | seller@bidon.local | Password1 | Seller |
 | buyer@bidon.local | Password1 | Buyer |
 
+> ⚠️ **Demo credentials are public** (this README + the login page) and the repository is public. They exist only for the academic presentation. **After the presentation, rotate the demo passwords (or set `DEMO_PASSWORD` / disable `SEED_DEMO`) and/or make the repository private** before any real use. Never reuse these passwords elsewhere.
+
 ## Features
 
-- Register / login with email verification (on-screen link when email cannot be sent)
+- Register / login with email verification (on-screen link in local development only; production requires configured email)
 - Forgot password via email OTP (`/auth/forgot` → `/auth/reset`)
 - Seller listings with image upload → **admin approval**
 - Live auctions with countdown + Socket.IO bid updates
@@ -185,17 +192,19 @@ Declined: `4000 0000 0000 9995`
 - `STRIPE_CURRENCY` — `usd` for sandboxes; `bdt` when enabled
 - `RESEND_API_KEY` — preferred email delivery over HTTPS ([Resend](https://resend.com)). Use when Gmail SMTP is blocked. Free test: `RESEND_FROM="Bid On <onboarding@resend.dev>"` and send only to the email on your Resend account.
 - `SMTP_*` — optional Gmail/SMTP fallback; many ISPs block ports 587/465.
-- Without Resend or working SMTP, the API returns `verifyUrl` so the UI can show an on-screen verification button (local and production).
+- Without Resend or working SMTP, the API returns `verifyUrl` for the on-screen verification button **in local development only**. In production it never returns `verifyUrl`/`devOtp`, so email (Resend or SMTP) **must** be configured for registration/password reset.
+- `SEED_DEMO=true` — opt-in academic demo seed on API startup: upserts demo accounts/categories and ensures live demo lots exist on a fresh database. Disable (and rotate demo passwords) before any real launch.
 - Forgot password: `/auth/forgot` → OTP email → `/auth/reset`
 
 **Frontend** (`frontend/.env.local`):
 
 - `NEXT_PUBLIC_API_URL=http://localhost:4000`
 
-## Deploy (Vercel + Render)
+## Deploy (Render + Neon)
 
-See **[docs/DEPLOY.md](docs/DEPLOY.md)** for production deploy:
+See **[docs/DEPLOY.md](docs/DEPLOY.md)** for production deploy. Current live architecture:
 
-- Frontend → Vercel (`frontend/` root)
-- Backend + Postgres → Render ([`render.yaml`](render.yaml), service root `backend/`)
-- Env pairing: `NEXT_PUBLIC_API_URL` ↔ `FRONTEND_URL`
+- Frontend → Render web service `bid-on` (`frontend/` root)
+- Backend → Render web service `bid-on-api` (`backend/` root, [`render.yaml`](render.yaml))
+- Database → Neon PostgreSQL 16, Singapore (direct, non-pooled `DATABASE_URL` set in the Render dashboard, never in Git)
+- Env pairing: `NEXT_PUBLIC_API_URL` ↔ `FRONTEND_URL`; `SEED_DEMO=true` seeds demo data on a fresh database

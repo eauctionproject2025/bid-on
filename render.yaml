@@ -1,4 +1,6 @@
-# Bid On on Render: full website + API + Postgres (Singapore).
+# Bid On on Render: website + API (Singapore). Database is Neon PostgreSQL 16
+# (Singapore) — DATABASE_URL is set manually in the Render dashboard (sync: false),
+# never committed. Do NOT re-add a Render Postgres: free Render databases expire.
 # Public site: https://bid-on.onrender.com  ·  API: https://bid-on-api.onrender.com
 
 services:
@@ -39,10 +41,13 @@ services:
         value: "22"
       - key: NODE_ENV
         value: production
+      # Neon direct (non-pooled) connection string, set in Render Dashboard.
       - key: DATABASE_URL
-        fromDatabase:
-          name: bid-on-db
-          property: connectionString
+        sync: false
+      # Academic demo seed on startup (demo accounts + live lots on a fresh DB).
+      # Disable and rotate demo passwords before any real launch.
+      - key: SEED_DEMO
+        value: "true"
       - key: JWT_SECRET
         generateValue: true
       - key: JWT_EXPIRES_IN
@@ -56,17 +61,8 @@ services:
         value: uploads
       - key: STRIPE_CURRENCY
         value: usd
-      # Optional email (set in Render Dashboard → bid-on-api → Environment):
-      # RESEND_API_KEY=re_...
-      # RESEND_FROM=Bid On <onboarding@resend.dev>
-      # Without these, registration still works: API returns verifyUrl for on-screen verification.
-
-databases:
-  - name: bid-on-db
-    plan: free
-    region: singapore
-    databaseName: bidon
-    user: bidon
-    postgresMajorVersion: "16"
-    # API uses the internal connection string. Block public database access.
-    ipAllowList: []
+      # Email is REQUIRED in production for registration/password reset
+      # (verification links/OTPs are never returned in production responses).
+      # Set in Render Dashboard -> bid-on-api -> Environment, e.g.:
+      # RESEND_API_KEY=...   RESEND_FROM=Bid On <onboarding@resend.dev>
+      # or SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASS/SMTP_FROM.

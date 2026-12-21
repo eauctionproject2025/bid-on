@@ -1,7 +1,7 @@
 {
   "name": "bid-on-backend",
   "version": "1.0.0",
-  "main": "index.js",
+  "main": "dist/index.js",
   "scripts": {
     "test": "npx vitest run",
     "test:watch": "npx vitest",

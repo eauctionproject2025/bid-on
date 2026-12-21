@@ -44,7 +44,7 @@
 | Check | Status |
 |-------|--------|
 | DOCX editable | Pass |
-| PDF generated | Pass (`project-report.pdf`) |
+| PDF generated | Generated locally (`project-report.pdf`); **not in Git** (gitignored) — regenerate from the DOCX before submission |
 | Page numbers in footer | Pass (Arabic PAGE field; Roman prelims manual) |
 | Auto TOC field | Partial (static list) |
 
@@ -56,7 +56,7 @@ See `examiner-review.md`.
 | Path | Present |
 |------|---------|
 | `docs/final-report/project-report.docx` | Yes |
-| `docs/final-report/project-report.pdf` | Yes |
+| `docs/final-report/project-report.pdf` | Generated locally, not in Git (gitignored) |
 | `docs/final-report/references.bib` | Yes |
 | `docs/final-report/examiner-review.md` | Yes |
 | `docs/final-report/quality-assurance.md` | Yes |
@@ -76,4 +76,4 @@ See `examiner-review.md`.
 4. Supervisor wet signature.  
 5. Optional: Word section breaks for i, ii, iii prelim numbering.  
 6. Rasterize PlantUML + Mermaid to PNG when Chrome available.  
-7. Core Ch.1–start through pre-References measured **40 pages** in `project-report.pdf` (total PDF **53** pages including prelims/refs/appendices). Re-measure after replacing fallback figures and adding Figure 4.1 screenshot.
+7. Core Ch.1–start through pre-References measured **40 pages** in the locally generated `project-report.pdf` (total PDF **53** pages including prelims/refs/appendices; PDF is gitignored, not in the repository). Re-measure after replacing fallback figures and adding Figure 4.1 screenshot.

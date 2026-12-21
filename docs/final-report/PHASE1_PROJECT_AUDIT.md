@@ -1,5 +1,13 @@
 # Phase 1 — Project Audit (Bid On / e-Auction)
 
+> **Phase 1 snapshot — 2 November 2026.** This audit records the state at Phase 1
+> and is kept for the project history. Several items it lists as missing
+> (thesis book, diagram/database packs, test catalogue) have since been
+> completed, and live hosting has changed (frontend + API on Render, database
+> on Neon PostgreSQL, Singapore). For the current state see the root
+> [README](../../README.md) and [docs/DEPLOY.md](../DEPLOY.md); where this
+> snapshot and those documents disagree, the newer documents win.
+
 **Programme:** MICT — Bangladesh University of Professionals (BUP), Department of ICT  
 **Working title (from proposal):** *The Next Generation e-Auction Management System: Enhancing Security, User Experience, and Data Analytics*  
 **Implementation repo:** https://github.com/eauctionproject2025/bid-on  
