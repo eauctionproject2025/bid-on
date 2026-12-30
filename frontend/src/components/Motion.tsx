@@ -1,6 +1,7 @@
 "use client";
 
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
+import { useSafeReducedMotion } from "@/hooks/use-safe-reduced-motion";
 
 const ease = [0.22, 1, 0.36, 1] as const;
 
@@ -15,7 +16,7 @@ export function Reveal({
   delay?: number;
   y?: number;
 }) {
-  const reduce = useReducedMotion();
+  const reduce = useSafeReducedMotion();
 
   if (reduce) {
     return <div className={className}>{children}</div>;
@@ -41,7 +42,7 @@ export function Stagger({
   children: React.ReactNode;
   className?: string;
 }) {
-  const reduce = useReducedMotion();
+  const reduce = useSafeReducedMotion();
 
   return (
     <motion.div

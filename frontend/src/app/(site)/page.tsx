@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
+import { useSafeReducedMotion } from "@/hooks/use-safe-reduced-motion";
 import { Gavel, ShieldCheck, Zap } from "lucide-react";
 import { AuctionCard } from "@/components/AuctionCard";
 import { Reveal, Stagger, StaggerItem } from "@/components/Motion";
@@ -38,7 +39,7 @@ const steps = [
 
 export default function HomePage() {
   const router = useRouter();
-  const reduce = useReducedMotion();
+  const reduce = useSafeReducedMotion();
   const { data, isLoading } = useAuctions({ status: "live" });
   const { register, handleSubmit } = useForm<SearchValues>({
     resolver: zodResolver(searchSchema),
